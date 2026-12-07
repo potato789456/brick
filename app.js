@@ -36,6 +36,18 @@ function normalize(x) {
   x.log.forEach(s => { s.ex = (s.ex || []).filter(e => EX[e.k]); });
   if (x.cur && (!x.cur.ex || !DAYS[x.cur.day])) x.cur = null;
   Object.keys(x.plan).forEach(day => { if (!DAYS[day] || !Array.isArray(x.plan[day])) delete x.plan[day]; else x.plan[day] = x.plan[day].filter(k => EX[k]); });
+  // one-time update (Dec 2026): cable pullover removed; leg day moves to bodyweight squat, split squat, lunges and calf raises.
+  // Applied to saved "swap for good" plans too; swapping back to the dumbbell versions afterwards is kept.
+  if (!(x.mig >= 2)) {
+    Object.keys(x.plan).forEach(day => { x.plan[day] = x.plan[day].filter(k => k !== 'pullover'); });
+    if (x.plan.legs) {
+      const bw = { bss: 'bssbw', revlunge: 'revlungebw', calves: 'calvesbw' };
+      let p = x.plan.legs.map(k => bw[k] || k);
+      if (!p.includes('bwsquat')) { const j = p.indexOf('legext'); p.splice(j >= 0 ? j + 1 : 0, 0, 'bwsquat'); }
+      x.plan.legs = p.filter((k, i) => p.indexOf(k) === i);
+    }
+    x.mig = 2;
+  }
   return x;
 }
 function saveLocal() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } }
@@ -239,7 +251,8 @@ function finishWorkout() {
   S.log.push(session); S.cur = null; restEnd = 0;
   save();
   const sets = ex.reduce((a, e) => a + e.sets.length, 0), vol = ex.reduce((a, e) => a + e.sets.reduce((b, x) => b + x.kg * x.reps, 0), 0);
-  doneInfo = { session, prs, sets, vol, quote: pick(QS().done) };
+  const dq = QS().done;
+  doneInfo = { session, prs, sets, vol, quote: dq[(S.log.length - 1) % dq.length] };
   homeQuote = '';
   view = 'done'; window.scrollTo(0, 0); render();
 }

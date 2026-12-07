@@ -125,8 +125,11 @@ function stallInfo(key) {
   return { tips };
 }
 
+// Reps added to every set when the last session hit its target (owner: aim high, better to miss than to undershoot).
+const REP_STEP = 2;
+
 /* The suggestion for today, based only on what you logged.
-   Hit the target last time → move on: add reps inside the range, then add weight (only loads you can build).
+   Hit the target last time → move on: +2 reps on every set inside the range, then add weight (only loads you can build).
    When the next weight jump is big (like +5 kg on the machine), bank extra reps above the range first,
    then jump and land on the reps your estimated 1-rep max predicts.
    Missed the target → same target again, no penalty. Long break → about 10% lighter. */
@@ -148,7 +151,7 @@ function suggest(key, nSets) {
 
   if (isBw(key)) {
     if (missed) return { sets: fill(0, holdReps), kind: 'hold', note: 'Missed a few reps last time. Same target again, no rush.' };
-    return { sets: fill(0, Array.from({ length: n }, (_, i) => lastReps(i) + (gap >= 21 ? 0 : 1))), kind: 'reps', note: gap >= 21 ? `Last done ${gap} days ago. Match last time.` : 'Beat each set by a rep.' };
+    return { sets: fill(0, Array.from({ length: n }, (_, i) => lastReps(i) + (gap >= 21 ? 0 : REP_STEP))), kind: 'reps', note: gap >= 21 ? `Last done ${gap} days ago. Match last time.` : `Beat each set by ${REP_STEP} reps.` };
   }
 
   const W = L.top;
@@ -168,7 +171,7 @@ function suggest(key, nSets) {
   const minAtW = Math.min(...atW.map(x => +x.reps));
 
   if (up == null) {
-    return { sets: fill(W, Array.from({ length: n }, (_, i) => lastReps(i) + 1)), kind: 'reps', note: 'Heaviest you can load here. Add reps, or slow the lowering to 3 seconds.' };
+    return { sets: fill(W, Array.from({ length: n }, (_, i) => lastReps(i) + REP_STEP)), kind: 'reps', note: 'Heaviest you can load here. Add reps, or slow the lowering to 3 seconds.' };
   }
   if (minAtW >= thr) {
     const pred = repsAt(e1, up);
@@ -176,8 +179,8 @@ function suggest(key, nSets) {
       const reps = Math.max(ex.min, Math.min(ex.max, pred));
       return { sets: fill(up, reps), kind: 'up', note: `Weight up: ${W} → ${up} kg. Aim for ${reps} reps.` };
     }
-    return { sets: fill(W, Array.from({ length: n }, (_, i) => Math.min(lastReps(i) + 1, thr + 4))), kind: 'bank', note: `Next jump (+${r2(up - W)} kg) is big. Bank a few extra reps first.` };
+    return { sets: fill(W, Array.from({ length: n }, (_, i) => Math.min(lastReps(i) + REP_STEP, thr + 4))), kind: 'bank', note: `Next jump (+${r2(up - W)} kg) is big. Bank a few extra reps first.` };
   }
-  const reps = Array.from({ length: n }, (_, i) => Math.min(lastReps(i) + 1, thr));
-  return { sets: fill(W, reps), kind: 'reps', note: thr > ex.max ? `Same weight. Push to ${thr} reps on every set, then the weight goes up.` : `Same weight. Beat each set by a rep. At ${ex.max} reps on all sets, the weight goes up.` };
+  const reps = Array.from({ length: n }, (_, i) => Math.min(lastReps(i) + REP_STEP, thr));
+  return { sets: fill(W, reps), kind: 'reps', note: thr > ex.max ? `Same weight. Push to ${thr} reps on every set, then the weight goes up.` : `Same weight. Beat each set by ${REP_STEP} reps. At ${ex.max} reps on all sets, the weight goes up.` };
 }

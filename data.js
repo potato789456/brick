@@ -57,6 +57,11 @@ const EX = {
   hamcurl:   { name: 'Towel Hamstring Curl',     mg: 'hamstrings',eq: 'bw',       sets: 3, min: 8,  max: 15, alts: [], tip: 'Lie on your back, heels on a towel on a smooth floor, hips up, pull heels in. No stretching the hamstrings.' },
   calves:    { name: 'Calf Raises',              mg: 'calves',    eq: 'dbsingle', sets: 3, min: 15, max: 25, alts: [], tip: 'One leg at a time, holding one dumbbell. Per leg.' },
   squat:     { name: 'Squat',                    mg: 'quads',     eq: 'barbell',  sets: 3, min: 8,  max: 12, alts: ['bss'], back: true },
+  // bodyweight versions for leg day (new keys, so the dumbbell history stays separate)
+  bwsquat:   { name: 'Squat (Bodyweight)',       mg: 'quads',     eq: 'bw',       sets: 3, min: 15, max: 25, alts: ['bssbw'], tip: 'No weight. Chest up, sit down between your heels, stand up tall.' },
+  bssbw:     { name: 'Bulgarian Split Squat (Bodyweight)', mg: 'quads', eq: 'bw',  sets: 3, min: 10, max: 20, alts: ['bss', 'revlungebw'], tip: 'Back foot on a bench, torso upright. Per leg.' },
+  revlungebw:{ name: 'Reverse Lunge (Bodyweight)', mg: 'quads',   eq: 'bw',       sets: 2, min: 12, max: 20, alts: ['revlunge', 'bssbw'], tip: 'Per leg.' },
+  calvesbw:  { name: 'Calf Raises (Bodyweight)', mg: 'calves',    eq: 'bw',       sets: 3, min: 15, max: 30, alts: ['calves'], tip: 'One leg at a time, hold on to something for balance. Per leg.' },
 
   bentrow:   { name: 'Barbell Bent Over Row',    mg: 'back',      eq: 'barbell',  sets: 3, min: 8,  max: 12, alts: ['csrow', 'pulldown', 'pulldownv'] },
   cgbench:   { name: 'Close-grip Bench Press',   mg: 'triceps',   eq: 'barbell',  sets: 3, min: 8,  max: 12, alts: ['pushdown'], tip: 'Hands about shoulder width, elbows close to the body.' },
@@ -70,8 +75,8 @@ const EX = {
 // Rotation: push → pull → legs → push… Upper is a bonus day that does not move the rotation.
 const DAYS = {
   push:  { name: 'Push',  focus: 'Chest · Shoulders · Triceps',  color: '#e0603f', ex: ['bench', 'dbflye', 'ohp', 'lateral', 'pushdown', 'tricepsoh'] },
-  pull:  { name: 'Pull',  focus: 'Back · Rear delts · Biceps',   color: '#3f7fd0', ex: ['pulldown', 'seatrow', 'pullover', 'reardelt', 'ezcurl', 'dbcurl', 'wrist'] },
-  legs:  { name: 'Legs',  focus: 'Quads · Glutes · Hamstrings',  color: '#3fa36b', ex: ['legext', 'bss', 'hipthrust', 'revlunge', 'hamcurl', 'calves'] },
+  pull:  { name: 'Pull',  focus: 'Back · Rear delts · Biceps',   color: '#3f7fd0', ex: ['pulldown', 'seatrow', 'reardelt', 'ezcurl', 'dbcurl', 'wrist'] },
+  legs:  { name: 'Legs',  focus: 'Quads · Glutes · Hamstrings',  color: '#3fa36b', ex: ['legext', 'bwsquat', 'bssbw', 'hipthrust', 'revlungebw', 'hamcurl', 'calvesbw'] },
   upper: { name: 'Upper', focus: 'Bonus day · whole upper body', color: '#d49a2a', ex: ['dbpress', 'bentrow', 'lateral', 'dbcurl', 'revcurl', 'obliques'] },
 };
 // Her days: 2 a week, glute focus, knee-friendly (no squats or lunges)
@@ -119,7 +124,7 @@ const QUOTES = {
     'More reps than last time. That is the whole plan.',
   ],
   start: [
-    'Beat last time by one rep. That is all.',
+    'Beat last time by two reps a set. Go.',
     'You already did the hardest part: you started.',
     'Do the boring sets well.',
     'Volume. Volume. Volume.',
@@ -129,12 +134,28 @@ const QUOTES = {
     'Brick down.', 'Stacked.', 'One more brick.', 'That is a rep in the bank.', 'Good. Again.',
     'Boring is working.', 'Volume wins.', 'Keep stacking.',
   ],
+  // after a workout: shown in order (brick number), so it changes every session
   done: [
     'Another brick in the wall. Same time next session.',
     'Most people did not train today. You did.',
     'Session done. The compounding is invisible until it is not.',
     'You kept a promise to yourself. That is the real rep.',
     'Proof beats hope. You just made more proof.',
+    'Nobody claps for this part. Do it anyway.',
+    'Today counts. It always counts.',
+    'You did not need motivation. You needed to show up. Done.',
+    'The work is boring. The results are not.',
+    'One more session in the bank. The interest is coming.',
+    'You beat the version of you that wanted to skip.',
+    'Comfortable would have been easier. You picked the other one.',
+    'This is how it is built. Quietly, one session at a time.',
+    'Habits do the heavy lifting. You just fed one.',
+    'The reps you did today are the ones that count.',
+    'No shortcuts were taken. Good.',
+    'Results lag. Keep stacking anyway.',
+    'You are the kind of person who trains. Proved it again.',
+    'Ten minutes of not wanting to, an hour of doing it. Worth it.',
+    'Close the app. Eat, sleep, come back.',
   ],
   back: [
     'Not glamorous. Neither is a bad back.',
