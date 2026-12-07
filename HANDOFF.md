@@ -16,18 +16,18 @@ Plain HTML/CSS/JS, no build step, no frameworks. Scripts load in this order:
 
 All data is in localStorage under `brick.v1` (object `S`). `normalize()` fills in missing fields. Never rename the key or break the shape of existing data.
 
-`sw.js` is the offline cache. EVERY publish: raise the cache name by one (now `brick-v7`) and add any new file to SHELL.
+`sw.js` is the offline cache. EVERY publish: raise the cache name by one (now `brick-v8`) and add any new file to SHELL.
 
 ## Rules the owner chose (keep them)
 - Rotation, not calendar weeks: Push → Pull → Legs. Upper is a bonus day that does not move the rotation. No guilt for missed days.
 - Each exercise shows what was done last time (however long ago) and a suggestion for today.
 - Only suggest weights that can be built: machine (all cable/stack exercises) 20–50 kg in 5 kg steps; barbell 10 kg, EZ bar 8 kg (any plates); dumbbell handles 2 kg, both ends equal and both dumbbells equal; 5/15/20 kg plates only on bars. Plates: 2×20, 2×15, 2×5, 4×3, 8×2.5, 8×2, 8×1. Dumbbell weights are per dumbbell.
 - Owner is cutting: matching last time counts as a win. Progression uses only logged reps (no effort or pain buttons, owner chose that). Hit the target → +2 reps on every set (REP_STEP in logic.js; owner: better to miss than to undershoot), capped where the weight goes up. Missed target → same target again. Stall note after 3 sessions without improvement. No warm-up sets, weekly-sets or body-weight features (owner declined).
-- Lower back: chronic low back pain with L4/L5 nerve-root irritation, positive straight-leg raise. No hamstring stretching, no barbell squat/RDL in the default plan. Leg day uses bodyweight squat, Bulgarian split squat, reverse lunge and calf raises (owner, Dec 2026; new keys bwsquat, bssbw, revlungebw, calvesbw; the dumbbell versions stay as swaps). Cable pullover removed from Pull. MRI (Nov 2026): no disc disease, no nerve compression; changes to the back routine wait for the neurologist. Not medical advice.
+- Lower back: chronic low back pain with L4/L5 nerve-root irritation, positive straight-leg raise. No hamstring stretching, no barbell squat/RDL in the default plan. Leg day uses squat, Bulgarian split squat, reverse lunge and calf raises that take bodyweight OR dumbbells (owner, Dec 2026; keys bwsquat, bssbw, revlungebw, calvesbw with `bwOk: true`: empty/0 kg = bodyweight, − below the lightest dumbbell goes to BW. min/max = bodyweight rep range, wmin/wmax = range with weight. A session with top kg 0 counts as bodyweight (reps-based progress, PRs, chart); switching mode is a fresh start, not a miss). Cable pullover removed from Pull. MRI (Nov 2026): no disc disease, no nerve compression; changes to the back routine wait for the neurologist. Not medical advice.
 - Original Hormozi-style lines spread across the app (not verbatim quotes).
 
 ## People (added 2026-11-18)
 - Several people can share one phone. `brick.profiles` = { active, list:[{id,name}] }. The first person (`p1`) keeps the original key `brick.v1`; others use `brick.v1.<id>`. Switch in Me or the 👤 chip on Home.
 - Each person's S has `prof = { kind, back }`. `kind` picks the program in `PROGRAMS` (data.js): `tough` = Push/Pull/Legs + Upper bonus, goal 3, Hormozi-style lines; `happy` = his girlfriend's 2-day glute program (Glutes & Push / Glutes & Pull), goal 2, cheerful lines (`QUOTES_HAPPY`), smiling mascot. `back` shows or hides the evening back routine.
 - Her constraints: knee problem (no squats, no lunges, leg extension only if the knee is fine), glute focus, prefers bench over overhead press, likes EZ curls, close-grip bench, bent-over row or wide / V-bar pulldowns, RDL, side-lying leg raises.
-- After-workout quotes go through QUOTES.done in order (brick number), so they change every session.
+- Quotes come from `nextQ(group)`: shuffled, no repeats until the whole group was shown (bag in localStorage `brick.qbag`). A short `set` line after every set, an `exdone` line after an exercise's last set, two `done` lines on the finish screen. Owner wants many short, motivating, non-cheesy lines.

@@ -16,6 +16,19 @@ const fmtDate = iso => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric
 const fmtDur = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return h ? `${h}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}` : `${m}:${String(x).padStart(2, '0')}`; };
 const agoText = iso => { const d = daysAgo(iso); return d <= 0 ? 'today' : d === 1 ? 'yesterday' : d < 14 ? `${d} days ago` : d < 60 ? `${Math.round(d / 7)} weeks ago` : `${Math.round(d / 30)} months ago`; };
 const kgTxt = kg => (kg === '' || kg == null) ? '?' : String(+kg);
+// one set as text: "12" (bodyweight-only move), "BW×12" (bodyweight on a move that can take weight), "8×12"
+const setShort = (k, x) => isBw(k) ? `${x.reps}` : bwSet(k, x) ? `BW×${x.reps}` : `${kgTxt(x.kg)}×${x.reps}`;
+// weight step for moves that can also be done with bodyweight: below the lightest dumbbell comes 0 = bodyweight
+function stepKg(k, kg, dir) {
+  const eq = EX[k].eq;
+  if (!bwOk(k)) return stepLoad(eq, kg, dir);
+  const bw = kg === '' || kg == null || !(+kg > 0);
+  if (dir > 0) return bw ? loadsFor(eq)[0].kg : stepLoad(eq, +kg, 1);
+  if (bw) return null;
+  const nv = stepLoad(eq, +kg, -1);
+  return nv == null ? 0 : nv;
+}
+const howTxt = (k, kg) => bwOk(k) && !(+kg > 0) ? 'bodyweight' : loadHow(EX[k].eq, kg);
 
 let S, view = 'home', restEnd = 0, restDur = 0, tick = null, backRun = null, doneInfo = null, homeQuote = '';
 
@@ -79,6 +92,16 @@ function switchTo(id) {
 /* ---------- helpers ---------- */
 const PROG = () => PROGRAMS[S.prof.kind];
 const QS = () => S.prof.kind === 'happy' ? QUOTES_HAPPY : QUOTES;
+// Next line from a quote group, shuffled: no line repeats until the whole group has been shown.
+function nextQ(group) {
+  const list = QS()[group] || QUOTES[group], key = (S.prof.kind === 'happy' ? 'h.' : 'n.') + group;
+  let bags = {}; try { bags = JSON.parse(localStorage.getItem('brick.qbag') || '{}'); } catch (e) { }
+  let bag = (bags[key] || []).filter(i => i < list.length);
+  if (!bag.length) { bag = list.map((_, i) => i); for (let i = bag.length - 1; i > 0; i--) { const r = Math.floor(Math.random() * (i + 1)); [bag[i], bag[r]] = [bag[r], bag[i]]; } }
+  const i = bag.pop(); bags[key] = bag;
+  try { localStorage.setItem('brick.qbag', JSON.stringify(bags)); } catch (e) { }
+  return list[i];
+}
 // the mascot's mood in this person's style
 const moodFor = m => S.prof.kind !== 'happy' ? m : ({ flex: 'cheer', ready: 'happy' }[m] || m);
 const planFor = day => (S.plan[day] && S.plan[day].length ? S.plan[day] : DAYS[day].ex);
@@ -142,7 +165,7 @@ function vHome() {
   } else {
     const rows = planFor(nd).map(k => {
       const L = lastPerf(k), e = EX[k];
-      const top = L ? (e.eq === 'bw' ? `${Math.max(...L.sets.map(x => +x.reps))} reps` : `${kgTxt(Math.max(...L.sets.map(x => +x.kg || 0)))} kg × ${L.sets[0].reps}`) : 'new';
+      const top = L ? (L.bw ? `${Math.max(...L.sets.map(x => +x.reps))} reps${isBw(k) ? '' : ' · BW'}` : `${kgTxt(L.top)} kg × ${L.sets[0].reps}`) : 'new';
       return `<li><span>${esc(e.name)}</span><span class="muted">${top}</span></li>`;
     }).join('');
     main = `<div class="card next" style="--c:${D.color}">
@@ -188,21 +211,21 @@ function newExEntry(k) {
 function exCard(e, i) {
   const ex = EX[e.k], L = lastPerf(e.k), sg = suggest(e.k, e.sets.length);
   const allDone = e.sets.length && e.sets.every(x => x.done);
-  const bw = ex.eq === 'bw';
-  const lastTxt = L ? `<div class="last"><span class="lbl">Last · ${fmtDate(L.date)}</span> ${L.sets.map(x => bw ? `${x.reps}` : `${kgTxt(x.kg)}×${x.reps}`).join(' · ')}${bw ? ' reps' : ''} <span class="muted small">· ${agoText(L.date)}</span></div>`
+  const bw = ex.eq === 'bw', ok = !!ex.bwOk;
+  const lastTxt = L ? `<div class="last"><span class="lbl">Last · ${fmtDate(L.date)}</span> ${L.sets.map(x => setShort(e.k, x)).join(' · ')}${bw ? ' reps' : ''} <span class="muted small">· ${agoText(L.date)}</span></div>`
     : `<div class="last"><span class="lbl">Last</span> nothing yet</div>`;
   const tgt = sg.sets;
-  const tgtTxt = bw ? `${tgt.map(x => x.reps).join(' · ')} reps` : `${tgt[0].kg === '' ? 'your pick' : kgTxt(tgt[0].kg) + ' kg'} × ${tgt.map(x => x.reps).join(' · ')}`;
+  const tgtTxt = bw ? `${tgt.map(x => x.reps).join(' · ')} reps` : ok && !(+tgt[0].kg > 0) ? `bodyweight × ${tgt.map(x => x.reps).join(' · ')}` : `${tgt[0].kg === '' ? 'your pick' : kgTxt(tgt[0].kg) + ' kg'} × ${tgt.map(x => x.reps).join(' · ')}`;
   const rows = e.sets.map((x, j) => `
     <div class="set ${x.done ? 'done' : ''}">
       <div class="sn">${j + 1}</div>
       ${bw ? '<div class="kgw bwlbl">bodyweight</div>' : `<div class="kgw">
         <div class="stepper">
           <button class="st" data-a="kgStep" data-i="${i}" data-j="${j}" data-d="-1" aria-label="lighter">−</button>
-          <input class="inp kg" inputmode="decimal" data-in="kg" data-i="${i}" data-j="${j}" value="${x.kg === '' ? '' : +x.kg}" placeholder="kg">
+          <input class="inp kg" inputmode="decimal" data-in="kg" data-i="${i}" data-j="${j}" value="${x.kg === '' || (ok && !(+x.kg > 0)) ? '' : +x.kg}" placeholder="${ok ? 'BW' : 'kg'}">
           <button class="st" data-a="kgStep" data-i="${i}" data-j="${j}" data-d="1" aria-label="heavier">+</button>
         </div>
-        <div class="how" id="how-${i}-${j}">${esc(loadHow(ex.eq, x.kg))}</div></div>`}
+        <div class="how" id="how-${i}-${j}">${esc(howTxt(e.k, x.kg))}</div></div>`}
       <input class="inp reps" inputmode="numeric" data-in="reps" data-i="${i}" data-j="${j}" value="${esc(x.reps)}" placeholder="${x.t || ''}">
       <button class="tick" data-a="tick" data-i="${i}" data-j="${j}" aria-label="log set">${x.done ? '✓' : ''}</button>
     </div>`).join('');
@@ -211,7 +234,7 @@ function exCard(e, i) {
   return `<section class="card ex ${allDone ? 'complete' : ''} ${e.skip ? 'skipped' : ''}" id="ex-${i}">
     <div class="ex-head">
       <div><div class="ex-name">${esc(ex.name)}</div>
-      <div class="tags"><span class="tag">${MG[ex.mg]}</span><span class="tag">${EQUIP[ex.eq].label}</span><span class="tag">${ex.min}–${ex.max} reps</span></div></div>
+      <div class="tags"><span class="tag">${MG[ex.mg]}</span><span class="tag">${ok ? 'Bodyweight, or ' + EQUIP[ex.eq].label.toLowerCase() : EQUIP[ex.eq].label}</span><span class="tag">${ok && +sg.sets[0].kg > 0 ? `${ex.wmin}–${ex.wmax}` : `${ex.min}–${ex.max}`} reps</span></div></div>
       <button class="icon" data-a="exMenu" data-i="${i}" aria-label="options">⋯</button>
     </div>
     ${e.skip ? `<div class="muted small">Skipped today. <button class="link" data-a="unskip" data-i="${i}">Undo</button></div>` : `
@@ -244,15 +267,14 @@ function finishWorkout() {
   const prs = [];
   ex.forEach(e => {
     const X = EX[e.k];
-    if (X.eq === 'bw') { const b = bestReps(e.k), m = Math.max(...e.sets.map(x => x.reps)); if (b && m > b) prs.push(`${X.name}: ${m} reps`); }
+    if (X.eq === 'bw' || (X.bwOk && !e.sets.some(x => x.kg > 0))) { const b = bestReps(e.k), m = Math.max(...e.sets.map(x => x.reps)); if (b && m > b) prs.push(`${X.name}: ${m} reps`); }
     else { const b = bestE1(e.k); let best = null; e.sets.forEach(x => { const v = e1rm(x.kg, x.reps); if (!best || v > best.v) best = { v, x }; }); if (b && best && best.v > b + 0.01) prs.push(`${X.name}: ${best.x.kg} kg × ${best.x.reps}`); }
   });
   const session = { id: c.id, day: c.day, date: new Date(c.start).toISOString(), dur: Math.round((Date.now() - c.start) / 1000), ex };
   S.log.push(session); S.cur = null; restEnd = 0;
   save();
   const sets = ex.reduce((a, e) => a + e.sets.length, 0), vol = ex.reduce((a, e) => a + e.sets.reduce((b, x) => b + x.kg * x.reps, 0), 0);
-  const dq = QS().done;
-  doneInfo = { session, prs, sets, vol, quote: dq[(S.log.length - 1) % dq.length] };
+  doneInfo = { session, prs, sets, vol, quote: nextQ('done'), quote2: nextQ('done') };
   homeQuote = '';
   view = 'done'; window.scrollTo(0, 0); render();
 }
@@ -266,6 +288,7 @@ function vDone() {
     ${d.prs.length ? `<div class="card prs"><b>🏆 New bests</b>${d.prs.map(p => `<div>${esc(p)}</div>`).join('')}</div>` : ''}
     <div class="card wall-card">${wallSVG(S.log, { newest: true, minRows: 3 })}</div>
     <p class="quote">“${esc(d.quote)}”</p>
+    ${d.quote2 ? `<p class="quote2 muted">${esc(d.quote2)}</p>` : ''}
     <button class="btn big" data-a="goHomeDone">Back home</button>
   </div>`;
 }
@@ -324,21 +347,22 @@ function sheetSession(id) {
   const s = S.log.find(x => x.id === id); if (!s) return;
   openSheet(`<div class="sh-head"><b>${DAYS[s.day].name} · ${new Date(s.date).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</b><button class="icon" data-a="closeSheet">✕</button></div>
     <p class="muted small">Brick #${S.log.indexOf(s) + 1} · ${fmtDur(s.dur)}</p>
-    ${s.ex.map(e => `<div class="hrow"><b>${esc(EX[e.k].name)}</b><div class="muted small">${e.sets.map(x => EX[e.k].eq === 'bw' ? x.reps : `${x.kg}×${x.reps}`).join(' · ')}</div></div>`).join('')}
+    ${s.ex.map(e => `<div class="hrow"><b>${esc(EX[e.k].name)}</b><div class="muted small">${e.sets.map(x => setShort(e.k, x)).join(' · ')}</div></div>`).join('')}
     <button class="link muted center-block" data-a="delSession" data-id="${s.id}">Delete this workout</button>`);
 }
 function sheetHistory(k) {
   const rows = [];
   for (let i = S.log.length - 1; i >= 0 && rows.length < 10; i--) {
     const e = S.log[i].ex.find(e => e.k === k);
-    if (e && e.sets.length) rows.push(`<div class="hrow"><b>${fmtDate(S.log[i].date)}</b> <span class="muted small">${agoText(S.log[i].date)}</span><div class="small">${e.sets.map(x => EX[k].eq === 'bw' ? x.reps : `${x.kg}×${x.reps}`).join(' · ')}</div></div>`);
+    if (e && e.sets.length) rows.push(`<div class="hrow"><b>${fmtDate(S.log[i].date)}</b> <span class="muted small">${agoText(S.log[i].date)}</span><div class="small">${e.sets.map(x => setShort(k, x)).join(' · ')}</div></div>`);
   }
   openSheet(`<div class="sh-head"><b>${esc(EX[k].name)}</b><button class="icon" data-a="closeSheet">✕</button></div>${progressChart(k)}<h3 class="sub">Recent sessions</h3>${rows.join('') || '<p class="muted">No history yet.</p>'}`);
 }
-const setTxt = (k, x) => isBw(k) ? `${x.reps} reps` : `${+x.kg} kg × ${x.reps}`;
+const setTxt = (k, x) => isBw(k) ? `${x.reps} reps` : bwSet(k, x) ? `bodyweight × ${x.reps}` : `${+x.kg} kg × ${x.reps}`;
 /* One line: estimated 1-rep max per session (bodyweight: most reps in a set). Tap a point for that session. */
 function progressChart(k) {
-  const h = perfHistory(k).slice(-30), bw = isBw(k);
+  const all = perfHistory(k), bw = all.length ? all[all.length - 1].bw : isBw(k);
+  const h = all.filter(p => p.bw === bw).slice(-30);
   const label = bw ? 'Best set (reps)' : 'Estimated max (kg)';
   if (h.length < 2) return `<div class="chart-card"><div class="chart-t">${label}</div><p class="muted small">The chart appears after your second session of this exercise.</p></div>`;
   const W = 340, H = 170, L = 34, R = 14, T = 22, B = 24;
@@ -362,7 +386,7 @@ function progressChart(k) {
     <div class="chart-tip small" id="chart-tip">${ptTxt(k, h[lastI])}</div>
     ${bw ? '' : '<p class="muted small">Estimated max = what your best set suggests you could lift once. It rises with more weight or more reps.</p>'}</div>`;
 }
-const ptTxt = (k, p) => `<b>${fmtDate(p.date)}</b> · best set ${setTxt(k, p.best)}${isBw(k) ? '' : ` · est. max ${Math.round(p.score)} kg`} · ${p.sets.length} sets`;
+const ptTxt = (k, p) => `<b>${fmtDate(p.date)}</b> · best set ${setTxt(k, p.best)}${p.bw ? '' : ` · est. max ${Math.round(p.score)} kg`} · ${p.sets.length} sets`;
 
 /* ---------- back routine ---------- */
 function vBack() {
@@ -491,7 +515,7 @@ const A = {
   jump: el => { const t = document.getElementById('ex-' + el.dataset.i); if (t) window.scrollTo({ top: t.offsetTop - 70, behavior: 'smooth' }); },
   kgStep: el => {
     const i = +el.dataset.i, j = +el.dataset.j, e = S.cur.ex[i], X = EX[e.k];
-    const nv = stepLoad(X.eq, e.sets[j].kg === '' ? '' : +e.sets[j].kg, +el.dataset.d);
+    const nv = stepKg(e.k, e.sets[j].kg === '' ? '' : +e.sets[j].kg, +el.dataset.d);
     if (nv == null) { toast(+el.dataset.d > 0 ? 'That is the heaviest you can load.' : 'That is the lightest.'); return; }
     e.sets.forEach((x, jj) => { if (jj >= j && !x.done) x.kg = nv; });
     save(); rerenderEx(i);
@@ -501,11 +525,12 @@ const A = {
     if (x.done) { x.done = false; save(); rerenderEx(i); return; }
     if (x.reps === '' && x.t) x.reps = String(x.t);
     if (!(+x.reps > 0)) { toast('Type the reps first.'); return; }
-    if (X.eq !== 'bw' && !(+x.kg > 0)) { toast('Type the weight first.'); return; }
+    if (X.bwOk && !(+x.kg > 0)) x.kg = 0;
+    else if (X.eq !== 'bw' && !(+x.kg > 0)) { toast('Type the weight first.'); return; }
     x.done = true; save();
     const all = e.sets.every(s => s.done);
     if (!all) startRest(); else restEnd = 0;
-    if (Math.random() < 0.35) toast(pick(QS().set));
+    toast(nextQ(all ? 'exdone' : 'set'));
     rerenderEx(i, true);
   },
   addSet: el => { const e = S.cur.ex[+el.dataset.i], l = e.sets[e.sets.length - 1] || { kg: '', t: EX[e.k].min }; e.sets.push({ kg: l.kg, reps: '', t: l.t, tk: l.kg, done: false }); save(); rerenderEx(+el.dataset.i); },
@@ -598,7 +623,7 @@ document.addEventListener('input', ev => {
     const v = el.value.replace(',', '.').replace(/[^0-9.]/g, '');
     if (el.dataset.in === 'kg') {
       x.kg = v === '' ? '' : v;
-      const h = document.getElementById(`how-${i}-${j}`); if (h) h.textContent = loadHow(EX[S.cur.ex[i].k].eq, v === '' ? '' : +v);
+      const h = document.getElementById(`how-${i}-${j}`); if (h) h.textContent = howTxt(S.cur.ex[i].k, v === '' ? '' : +v);
     } else x.reps = v.replace('.', '');
     saveLocal();
   }
